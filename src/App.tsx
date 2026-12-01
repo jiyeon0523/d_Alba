@@ -123,7 +123,31 @@ function useDragScroll() {
   };
 }
 
-function ProductDetailPage({ product, add }: { product: Product; add: (products: Product[]) => void }) {
+function ProductDetailPage({ product, add, buy }: { product: Product; add: (products: Product[]) => void; buy: (products: Product[]) => void }) {
+  const [quantity, setQuantity] = useState(1);
+  const [wishlisted, setWishlisted] = useState(() => {
+    try {
+      const saved: string[] = JSON.parse(localStorage.getItem('dalba-preview-wishlist') || '[]');
+      return saved.includes(product.name);
+    } catch {
+      return false;
+    }
+  });
+
+  function toggleWishlist() {
+    setWishlisted(current => {
+      const next = !current;
+      try {
+        const saved: string[] = JSON.parse(localStorage.getItem('dalba-preview-wishlist') || '[]');
+        const updated = next ? [...saved.filter(name => name !== product.name), product.name] : saved.filter(name => name !== product.name);
+        localStorage.setItem('dalba-preview-wishlist', JSON.stringify(updated));
+      } catch {
+        /* Browser storage may be disabled. */
+      }
+      return next;
+    });
+  }
+
   return (
     <main id="main" className="bg-white">
       <section className="mx-auto max-w-[1080px] px-5 pt-8 pb-6 md:px-10 md:pt-12">
@@ -131,11 +155,85 @@ function ProductDetailPage({ product, add }: { product: Product; add: (products:
         <div className="flex flex-col gap-6 border-y border-[#e6e0d5] py-6 md:flex-row md:items-center md:gap-8">
           <Picture file={product.image} alt={product.name} className="mx-auto aspect-square w-full max-w-[180px] object-contain md:mx-0" />
           <div className="flex-1 text-center md:text-left">
-            <p className="text-sm text-[#a2720c]">d’Alba SIGNATURE</p>
-            <h1 className="mt-2 text-xl font-bold md:text-2xl">{product.name}</h1>
+            <div className="flex items-center justify-center gap-2 md:justify-between">
+              <p className="text-sm text-[#a2720c]">d’Alba SIGNATURE</p>
+              <button
+                type="button"
+                aria-label={wishlisted ? '찜하기 취소' : '찜하기'}
+                aria-pressed={wishlisted}
+                onClick={toggleWishlist}
+                className="flex h-9 w-9 items-center justify-center"
+              >
+                {wishlisted ? (
+                  <svg width="28" height="28" viewBox="0 0 32 32" fill="#F0C44A" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
+                    <path d="M29.8975 12.1575C29.7725 11.7732 29.5365 11.4344 29.2193 11.1839C28.9021 10.9335 28.5179 10.7825 28.115 10.75L20.74 10.155L17.8925 3.26875C17.7385 2.89352 17.4764 2.57256 17.1395 2.34667C16.8027 2.12078 16.4062 2.00017 16.0006 2.00017C15.595 2.00017 15.1986 2.12078 14.8617 2.34667C14.5248 2.57256 14.2627 2.89352 14.1087 3.26875L11.2637 10.1538L3.885 10.75C3.48147 10.7841 3.09699 10.9366 2.77972 11.1883C2.46245 11.4399 2.22651 11.7796 2.10145 12.1648C1.97639 12.55 1.96779 12.9635 2.07671 13.3536C2.18563 13.7436 2.40723 14.0928 2.71375 14.3575L8.33875 19.2113L6.625 26.4688C6.52915 26.863 6.55262 27.2769 6.69242 27.6578C6.83222 28.0387 7.08205 28.3695 7.4102 28.6082C7.73834 28.8469 8.13001 28.9827 8.53547 28.9984C8.94093 29.014 9.34191 28.9089 9.6875 28.6963L16 24.8113L22.3162 28.6963C22.662 28.9064 23.0621 29.0095 23.4663 28.9926C23.8705 28.9758 24.2607 28.8397 24.5877 28.6016C24.9148 28.3634 25.164 28.0338 25.3041 27.6543C25.4442 27.2748 25.4689 26.8623 25.375 26.4688L23.655 19.21L29.28 14.3563C29.589 14.092 29.8126 13.742 29.9226 13.3506C30.0325 12.9592 30.0238 12.544 29.8975 12.1575Z" />
+                  </svg>
+                ) : (
+                  <Asset file="21c89.svg" alt="" className="h-7 w-7 opacity-35" />
+                )}
+              </button>
+            </div>
+            <h1 className="mt-1 text-xl font-bold md:text-2xl">{product.name}</h1>
             <p className="mt-3 text-sm text-[#5e5a52]">{product.size} · {product.tags}</p>
-            <p className="mt-5 text-2xl font-bold">{product.price.toLocaleString()}원</p>
-            <button onClick={() => add([product])} className="mt-5 min-h-12 w-full bg-[#242321] px-8 font-bold text-white hover:bg-[#4a463d] md:w-auto">장바구니 담기</button>
+            <div className="mt-5 flex items-end justify-center gap-2 md:justify-start">
+              <span className="mb-1 text-sm text-[#817b70]">상품가</span>
+              <p className="text-2xl font-bold">{product.price.toLocaleString()}원</p>
+            </div>
+            <div className="mt-5 flex items-center justify-center gap-3 md:justify-start">
+              <span className="text-sm text-[#5e5a52]">수량</span>
+              <div className="flex h-11 items-center border border-[#d8d1c3] bg-white">
+                <button
+                  type="button"
+                  aria-label="수량 감소"
+                  disabled={quantity === 1}
+                  onClick={() => setQuantity(q => Math.max(1, q - 1))}
+                  className="flex h-full w-9 items-center justify-center text-lg disabled:cursor-not-allowed disabled:text-[#bbb]"
+                >
+                  −
+                </button>
+                <output aria-live="polite" className="flex h-full w-9 items-center justify-center border-x border-[#d8d1c3] text-sm font-bold" aria-label={`선택 수량 ${quantity}`}>{quantity}</output>
+                <button
+                  type="button"
+                  aria-label="수량 증가"
+                  disabled={quantity === 99}
+                  onClick={() => setQuantity(q => Math.min(99, q + 1))}
+                  className="flex h-full w-9 items-center justify-center text-lg disabled:cursor-not-allowed disabled:text-[#bbb]"
+                >
+                  +
+                </button>
+              </div>
+              <button
+                type="button"
+                aria-label="수량 초기화"
+                onClick={() => setQuantity(1)}
+                className="flex h-7 w-7 items-center justify-center rounded-full text-sm text-[#999] hover:bg-[#f2f0ea] hover:text-[#777]"
+              >
+                ×
+              </button>
+            </div>
+            <div className="mt-4 grid grid-cols-[1fr_auto] items-center gap-3 border-t border-[#ece7dc] pt-4 text-left">
+              <div className="flex items-baseline gap-2">
+                <span className="text-sm text-[#5e5a52]">총 상품 구매</span>
+                <strong className="text-xl">{(product.price * quantity).toLocaleString()}원</strong>
+              </div>
+              <div className="flex items-center justify-end gap-2">
+                <button
+                  type="button"
+                  aria-label="장바구니 담기"
+                  onClick={() => add(Array.from({ length: quantity }, () => product))}
+                  className="flex min-h-11 min-w-11 items-center justify-center border border-[#242321] bg-white"
+                >
+                  <Asset file="7f549.svg" alt="" className="h-5 w-5" />
+                </button>
+                <button
+                  type="button"
+                  onClick={() => buy(Array.from({ length: quantity }, () => product))}
+                  className="min-h-11 bg-[#242321] px-5 font-bold text-white hover:bg-[#4a463d]"
+                >
+                  바로구매
+                </button>
+              </div>
+            </div>
           </div>
         </div>
       </section>
@@ -180,6 +278,13 @@ export default function App() {
     return () => window.removeEventListener('popstate', syncPage);
   }, []);
   function add(products: Product[]) { setCart(c => [...c, ...products]); setNotice(`${products.length}개 제품을 담았습니다. (이 브라우저에만 저장)`); }
+  function buy(products: Product[]) {
+    const totalAmount = products.reduce((sum, product) => sum + product.price, 0);
+    setOverlay({
+      title: '바로 구매',
+      body: `${products.length}개를 선택했습니다. 총 ${totalAmount.toLocaleString()}원입니다. 결제는 이 미리보기에서 연결되지 않았습니다.`,
+    });
+  }
   function openDetailPage() {
     setOverlay(null);
     setDetailPage(true);
@@ -236,7 +341,7 @@ export default function App() {
   return (
     <div className="min-h-dvh overflow-x-hidden bg-white font-sans text-[#242321] [&_button]:cursor-pointer [&_button]:focus-visible:outline-offset-4 [&_button]:focus-visible:ring-2 [&_a]:focus-visible:ring-2">
       <Header navigate={navigate} home={goHome} detail={openDetailPage} search={() => { setQuery(''); setOverlay({ title: '제품 검색', kind: 'search' }); }} cart={() => setOverlay({ title: '장바구니', kind: 'cart' })} count={cart.length} />
-      {detailPage ? <ProductDetailPage product={first} add={add} /> : <main id="main">
+      {detailPage ? <ProductDetailPage product={first} add={add} buy={buy} /> : <main id="main">
         <Hero onAction={i => { if (i === 0) { chooseConcern(1); navigate('전체보기'); } else if (i === 1) navigate('비거너리'); else navigate('디바이스'); }} />
         <section id="concern" className="scroll-mt-8 px-5 pt-16 pb-12 md:px-10 md:pt-20 lg:pt-20">
           <h2 className="text-center text-2xl font-bold leading-[44px] md:text-[32px]">어떤 피부 고민이 있으세요?</h2>
