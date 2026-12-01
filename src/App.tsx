@@ -3,8 +3,29 @@ import { Header, Hero, ProductCard, Tabs, Picture, Asset, Pill } from './compone
 import { concerns, best, routines, collections, first, type Product } from './data';
 
 type Overlay = { title: string; kind?: 'cart' | 'search' | 'quiz'; product?: Product; body?: string };
+type CartItem = { product: Product; quantity: number };
 const quizQuestions = ['평소 피부 타입은 어떤가요?', '원하는 선크림의 마무리감은?', '주로 어디에서 시간을 보내나요?'];
 const quizOptions = [['건성', '지성·복합성', '민감성'], ['촉촉한 수분감', '자연스러운 톤업', '순하고 편안한 사용감'], ['실내 활동', '일상적인 외출', '야외 활동']];
+
+function isProduct(value: unknown): value is Product {
+  return typeof value === 'object' && value !== null &&
+    'name' in value && typeof value.name === 'string' &&
+    'image' in value && typeof value.image === 'string' &&
+    'price' in value && typeof value.price === 'number';
+}
+
+function isCartItem(value: unknown): value is CartItem {
+  return typeof value === 'object' && value !== null &&
+    'product' in value && isProduct(value.product) &&
+    'quantity' in value && typeof value.quantity === 'number' &&
+    Number.isInteger(value.quantity) && value.quantity > 0;
+}
+
+function mergeCartItem(items: CartItem[], product: Product, quantity = 1) {
+  const existing = items.find(item => item.product.name === product.name);
+  if (existing) existing.quantity += quantity;
+  else items.push({ product, quantity });
+}
 
 function Dialog({ title, children, close }: { title: string; children: ReactNode; close: () => void }) {
   const ref = useRef<HTMLDivElement>(null);
@@ -252,8 +273,17 @@ export default function App() {
   const [query, setQuery] = useState('');
   const [quiz, setQuiz] = useState<string[]>([]);
   const [quizStep, setQuizStep] = useState(0);
-  const [cart, setCart] = useState<Product[]>(() => {
-    try { return JSON.parse(localStorage.getItem('dalba-preview-cart') || '[]'); } catch { return []; }
+  const [cart, setCart] = useState<CartItem[]>(() => {
+    try {
+      const saved: unknown = JSON.parse(localStorage.getItem('dalba-preview-cart') || '[]');
+      if (!Array.isArray(saved)) return [];
+      const items: CartItem[] = [];
+      for (const entry of saved) {
+        if (isCartItem(entry)) mergeCartItem(items, entry.product, entry.quantity);
+        else if (isProduct(entry)) mergeCartItem(items, entry);
+      }
+      return items;
+    } catch { return []; }
   });
   const [notice, setNotice] = useState('');
   const [detailPage, setDetailPage] = useState(() => window.location.pathname.endsWith('/products/first-spray-serum'));
@@ -277,7 +307,14 @@ export default function App() {
     window.addEventListener('popstate', syncPage);
     return () => window.removeEventListener('popstate', syncPage);
   }, []);
-  function add(products: Product[]) { setCart(c => [...c, ...products]); setNotice(`${products.length}개 제품을 담았습니다. (이 브라우저에만 저장)`); }
+  function add(products: Product[]) {
+    setCart(current => {
+      const next = current.map(item => ({ ...item }));
+      products.forEach(product => mergeCartItem(next, product));
+      return next;
+    });
+    setNotice(`${products.length}개 제품을 담았습니다. (이 브라우저에만 저장)`);
+  }
   function buy(products: Product[]) {
     const totalAmount = products.reduce((sum, product) => sum + product.price, 0);
     setOverlay({
@@ -337,10 +374,11 @@ export default function App() {
   }
   function chooseConcern(i: number) { setConcern(i); gridRef.current?.scrollTo({ left: 0 }); }
   const close = useRef(() => setOverlay(null)).current;
-  const total = cart.reduce((s, p) => s + p.price, 0);
+  const cartCount = cart.reduce((sum, item) => sum + item.quantity, 0);
+  const total = cart.reduce((sum, item) => sum + item.product.price * item.quantity, 0);
   return (
     <div className="min-h-dvh overflow-x-hidden bg-white font-sans text-[#242321] [&_button]:cursor-pointer [&_button]:focus-visible:outline-offset-4 [&_button]:focus-visible:ring-2 [&_a]:focus-visible:ring-2">
-      <Header navigate={navigate} home={goHome} detail={openDetailPage} search={() => { setQuery(''); setOverlay({ title: '제품 검색', kind: 'search' }); }} cart={() => setOverlay({ title: '장바구니', kind: 'cart' })} count={cart.length} />
+      <Header navigate={navigate} home={goHome} detail={openDetailPage} search={() => { setQuery(''); setOverlay({ title: '제품 검색', kind: 'search' }); }} cart={() => setOverlay({ title: '장바구니', kind: 'cart' })} count={cartCount} />
       {detailPage ? <ProductDetailPage product={first} add={add} buy={buy} /> : <main id="main">
         <Hero onAction={i => { if (i === 0) { chooseConcern(1); navigate('전체보기'); } else if (i === 1) navigate('비거너리'); else navigate('디바이스'); }} />
         <section id="concern" className="scroll-mt-8 px-5 pt-16 pb-12 md:px-10 md:pt-20 lg:pt-20">
@@ -432,7 +470,7 @@ export default function App() {
       {overlay && <Dialog title={overlay.title} close={close}>
         {overlay.body && <p className="text-base leading-7 text-[#5e5a52]">{overlay.body}</p>}
         {overlay.product && <><button onClick={openProduct} aria-label={`${overlay.product.name} 상세 페이지로 이동`}><Picture file={overlay.product.image} alt={overlay.product.name} className="mx-auto aspect-square w-full max-w-[280px] object-contain" /></button><p className="my-6 text-center">{overlay.product.size} · {overlay.product.price.toLocaleString()}원</p><div className="flex justify-center"><Pill onClick={() => add([overlay.product!])}>장바구니 담기</Pill></div></>}
-        {overlay.kind === 'cart' && <><p className="mb-5 text-sm text-[#5e5a52]">이 브라우저에만 저장되는 미리보기 장바구니입니다. 주문·결제는 연결되지 않았습니다.</p>{cart.length ? cart.map((p, i) => <div key={`${p.image}-${i}`} className="flex items-center gap-4 border-b border-[#e6e0d5] py-3"><Picture file={p.image} alt={p.name} className="h-20 w-20 object-contain" /><div className="min-w-0 flex-1 text-sm"><p>{p.name}</p><p className="mt-2">{p.price.toLocaleString()}원</p></div><button aria-label={`${p.name} 삭제`} onClick={() => setCart(c => c.filter((_, n) => n !== i))} className="min-h-11 min-w-11 text-xl">×</button></div>) : <p className="py-10 text-center">장바구니가 비어 있습니다.</p>}<p className="mt-6 text-right font-bold">합계 {total.toLocaleString()}원</p></>}
+        {overlay.kind === 'cart' && <><p className="mb-5 text-sm text-[#5e5a52]">이 브라우저에만 저장되는 미리보기 장바구니입니다. 주문·결제는 연결되지 않았습니다.</p>{cart.length ? cart.map(({ product, quantity }) => <div key={product.name} className="flex items-center gap-4 border-b border-[#e6e0d5] py-3"><Picture file={product.image} alt={product.name} className="h-20 w-20 object-contain" /><div className="min-w-0 flex-1 text-sm"><p>{product.name}</p><p className="mt-2">{product.price.toLocaleString()}원 × {quantity}개</p></div><button aria-label={`${product.name} 삭제`} onClick={() => setCart(items => items.filter(item => item.product.name !== product.name))} className="min-h-11 min-w-11 text-xl">×</button></div>) : <p className="py-10 text-center">장바구니가 비어 있습니다.</p>}<p className="mt-6 text-right font-bold">합계 {total.toLocaleString()}원</p>{cart.length > 0 && <div className="mt-5 flex justify-center"><Pill onClick={() => buy(cart.flatMap(({ product, quantity }) => Array.from({ length: quantity }, () => product)))}>구매하기</Pill></div>}</>}
         {overlay.kind === 'search' && <><input autoFocus aria-label="제품명 검색" placeholder="제품명을 입력해 주세요" value={query} onChange={e => setQuery(e.target.value)} className="min-h-12 w-full border-b border-[#999] px-2 text-base outline-none focus:ring-2" /><div className="mt-5">{query && !searchResults.length && <p className="py-8 text-center">검색 결과가 없습니다.</p>}{(query ? searchResults : best).map(p => <button key={p.name} onClick={() => openProduct(p)} className="flex min-h-11 w-full items-center gap-4 border-b border-[#e6e0d5] py-3 text-left"><Picture file={p.image} alt="" className="h-16 w-16 object-contain" /><span className="text-sm">{p.name}</span></button>)}</div></>}
         {overlay.kind === 'quiz' && <div ref={quizPanelRef}>
           {quizStep > 0 && <div aria-label="이전 문항에서 선택한 답변" className="mb-6 space-y-2">
