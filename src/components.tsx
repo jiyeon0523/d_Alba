@@ -58,13 +58,13 @@ export function Header({ navigate, search, cart, home, detail, count }: { naviga
     <header className="relative z-30 border-b border-[#e6e0d5] bg-white" onKeyDown={e => { if (e.key === 'Escape') { setMobile(false); setActive(null); } }}>
       <div className="relative mx-auto flex h-20 max-w-[1580px] items-center justify-between px-4 lg:h-[68px] lg:justify-center lg:px-8">
         <button aria-label={mobile ? '메뉴 닫기' : '메뉴 열기'} aria-expanded={mobile} onClick={() => { setMobile(!mobile); setActive(null); }} className="min-h-11 min-w-11 text-2xl lg:hidden">{mobile ? '×' : '☰'}</button>
-        <a href={import.meta.env.BASE_URL} aria-label="달바 메인 페이지" className="flex min-h-11 items-center gap-3" onClick={e => { e.preventDefault(); setMobile(false); setActive(null); home(); }}>
+        <a href={import.meta.env.BASE_URL} aria-label="달바 메인 페이지" className="absolute left-1/2 flex min-h-11 -translate-x-1/2 items-center gap-3 lg:static lg:translate-x-0" onClick={e => { e.preventDefault(); setMobile(false); setActive(null); home(); }}>
           <Asset file="ad7d9.svg" alt="d’Alba piedmont" /><Asset file="05230.svg" alt="" /><Picture file="e8fb2.png" alt="d’Alba signature" className="h-[31px] w-[76px] object-contain" />
         </a>
         <div className="absolute right-8 hidden items-center gap-4 text-sm text-[#5e5a52] lg:flex">
           <button className="min-h-11" onClick={() => go('회원가입')}>회원가입</button><button className="min-h-11" onClick={() => go('고객센터')}>고객센터</button><span className="flex items-center gap-1">한국어 <Asset file="8ca25.svg" alt="" /></span>
         </div>
-        <button aria-label={`장바구니 ${count}개`} className="relative flex min-h-11 min-w-11 items-center justify-center lg:hidden" onClick={cart}><Asset file="7f549.svg" alt="" />{count > 0 && <span className="absolute top-0 right-0 rounded-full bg-[#e7bb38] px-1 text-xs">{count}</span>}</button>
+        <button aria-label={`장바구니 ${count}개`} className="fixed top-4 right-4 z-[60] flex min-h-11 min-w-11 items-center justify-center rounded-full bg-white/50 lg:hidden" onClick={cart}><Asset file="7f549.svg" alt="" />{count > 0 && <span className="absolute top-0 right-0 rounded-full bg-[#e7bb38] px-1 text-xs">{count}</span>}</button>
       </div>
       <div className="mx-auto hidden h-[52px] max-w-[1580px] items-center justify-end px-8 lg:flex">
         <nav aria-label="메인 메뉴" className="mr-[5%] flex h-full w-[68%] items-center justify-between">

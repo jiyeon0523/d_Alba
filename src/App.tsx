@@ -232,12 +232,12 @@ function ProductDetailPage({ product, add, buy }: { product: Product; add: (prod
                 ×
               </button>
             </div>
-            <div className="mt-4 grid grid-cols-[1fr_auto] items-center gap-3 border-t border-[#ece7dc] pt-4 text-left">
-              <div className="flex items-baseline gap-2">
+            <div className="mt-4 grid grid-cols-[1fr_auto] items-center gap-3 border-t border-[#ece7dc] pt-4 text-left max-[500px]:grid-cols-1">
+              <div className="flex items-baseline gap-2 max-[500px]:justify-center">
                 <span className="text-sm text-[#5e5a52]">총 상품 구매</span>
                 <strong className="text-xl">{(product.price * quantity).toLocaleString()}원</strong>
               </div>
-              <div className="flex items-center justify-end gap-2">
+              <div className="flex items-center justify-end gap-2 max-[500px]:justify-center">
                 <button
                   type="button"
                   aria-label="장바구니 담기"
